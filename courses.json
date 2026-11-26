@@ -1,0 +1,6 @@
+[
+  {"name": "Data Handling", "exam": "2026-12-17", "difficulty": 0.8, "ects": 4},
+  {"name": "Data Analytics", "exam": "2027-01-21", "difficulty": 1.0, "ects": 6},
+  {"name": "Mathematics", "exam": "2027-01-25", "difficulty": 0.6, "ects": 6},
+  {"name": "Health Economics", "exam": "2027-01-28", "difficulty": 0.8, "ects": 3}
+]
