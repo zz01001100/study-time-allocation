@@ -88,7 +88,7 @@ The response of allocated time is therefore less than proportional in absolute t
 
 The model is evaluated each day using the current date. Courses are removed from the active set on their examination date or when marked as completed.
 
-Let $M_t=\operatorname{round}(60H_t)$ denote the daily budget in minutes. The unrounded minute allocation is
+Let $M_t=round(60H_t)$ denote the daily budget in minutes. The unrounded minute allocation is
 
 $$
 m_i^*(t)=M_ts_i(t).
