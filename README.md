@@ -7,7 +7,7 @@ A deterministic model for allocating a fixed daily study time budget across cour
 Consider a student enrolled in $n$ courses, indexed by $i=1,\ldots,n$. Time $t$ is measured in calendar days. Let $T_i$ denote the examination date of course $i$. The remaining time until the examination is given by
 
 $$
-R_i(t)=T_i-t. \tag{1}
+R_i(t)=T_i-t.
 $$
 
 Let $D_i\in[0,1]$ denote the perceived difficulty of course $i$ and $E_i>0$ its ECTS credits. Both are assumed constant over time.
