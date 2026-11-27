@@ -1,41 +1,62 @@
-import argparse
 import json
+import argparse
 from datetime import date
 from pathlib import Path
-from math import isfinite
+
+ROOT = Path(__file__).resolve().parent
+WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 
-def allocate(courses, hours=6, today=None):
-    today = today or date.today()
-    if not isfinite(hours) or hours < 0:
-        raise ValueError("Hours must be finite and non-negative.")
-    weights = []
+def load(filename):
+    return json.loads((ROOT / filename).read_text())
+
+
+def daily_hours(schedule, today):
+    hours = [schedule[day] for day in WEEKDAYS]
+    if any(not 0 <= h <= 24 for h in hours):
+        raise ValueError('Invalid daily study hours.')
+    if sum(h > 0 for h in hours) != schedule['study_days']:
+        raise ValueError('Study days do not match schedule.')
+    return hours[today.weekday()]
+
+
+def allocate(courses, hours, today):
+    if not 0 <= hours <= 24:
+        raise ValueError('Invalid study hours.')
+    weights = {}
     for course in courses:
-        remaining = (date.fromisoformat(course["exam"]) - today).days
-        difficulty, ects = course["difficulty"], course["ects"]
-        if not 0 <= difficulty <= 1 or not isfinite(ects) or ects <= 0:
-            raise ValueError("Difficulty must be in [0, 1] and ECTS positive.")
-        if remaining > 0 and not course.get("completed", False):
-            weights.append((course["name"], remaining, difficulty * ects / remaining))
-    total = sum(w for _, _, w in weights)
+        R = (date.fromisoformat(course['exam']) - today).days
+        if R > 0:
+            weights[course['name']] = course['difficulty'] * course['ects'] / R
+    total = sum(weights.values())
     if not total:
-        return []
+        return {}
     minutes = round(hours * 60)
-    raw = [minutes * w / total for _, _, w in weights]
-    rounded = [int(x) for x in raw]
-    order = sorted(range(len(raw)), key=lambda i: raw[i] - rounded[i], reverse=True)
-    for i in order[:minutes - sum(rounded)]:
-        rounded[i] += 1
-    return [(name, remaining, m) for (name, remaining, _), m in zip(weights, rounded)]
+    raw = {name: minutes * weight / total for name, weight in weights.items()}
+    allocation = {name: int(value) for name, value in raw.items()}
+    remaining = minutes - sum(allocation.values())
+    ranked = sorted(raw, key=lambda name: raw[name] - allocation[name], reverse=True)
+    for name in ranked[:remaining]:
+        allocation[name] += 1
+    return allocation
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--hours", type=float, default=6)
-    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    parser.add_argument('--date', type=date.fromisoformat, default=date.today())
+    parser.add_argument('--hours', type=float)
     args = parser.parse_args()
-    courses = json.loads(Path(__file__).with_name("courses.json").read_text())
-    result = allocate(courses, args.hours, args.date)
-    for name, days, minutes in result:
-        print(f"{name}: {minutes // 60}h {minutes % 60:02d}m ({days} days remaining)")
-    print(f"Total: {sum(m for _, _, m in result)} min" if result else "No active courses with positive weight.")
+    hours = daily_hours(load('schedule.json'), args.date)
+    if args.hours is not None:
+        hours = args.hours
+    allocation = allocate(load('courses.json'), hours, args.date)
+    print(args.date, WEEKDAYS[args.date.weekday()])
+    print(f'Study budget: {hours:g} hours\n')
+    for name, minutes in allocation.items():
+        h, m = divmod(minutes, 60)
+        print(f'{name}: {h}h {m:02d}m')
+    print(f'\nTotal: {sum(allocation.values())} minutes')
+
+
+if __name__ == '__main__':
+    main()

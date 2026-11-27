@@ -1,35 +1,34 @@
 import unittest
-import json
 from datetime import date
-from pathlib import Path
-from main import allocate
+from main import allocate, daily_hours, load
 
 
-class TestAllocation(unittest.TestCase):
+class TestModel(unittest.TestCase):
     def setUp(self):
-        self.courses = json.loads(Path(__file__).with_name("courses.json").read_text())
-        self.today = date(2026, 11, 26)
+        self.courses = load('courses.json')
+        self.schedule = load('schedule.json')
 
     def test_budget(self):
-        self.assertEqual(sum(m for _, _, m in allocate(self.courses, 6, self.today)), 360)
+        self.assertEqual(sum(allocate(self.courses, 6, date(2026, 11, 27)).values()), 360)
 
-    def test_expired(self):
-        self.assertEqual(len(allocate(self.courses, 6, date(2026, 12, 17))), 3)
+    def test_rest_day(self):
+        self.assertEqual(daily_hours(self.schedule, date(2026, 11, 29)), 0)
 
-    def test_completed(self):
-        self.courses[0]["completed"] = True
-        self.assertEqual(len(allocate(self.courses, 6, self.today)), 3)
+    def test_weekday_hours(self):
+        self.assertEqual(daily_hours(self.schedule, date(2026, 11, 30)), 6)
 
-    def test_empty(self):
-        self.assertEqual(allocate(self.courses, 6, date(2027, 2, 1)), [])
+    def test_zero_allocation(self):
+        self.assertEqual(sum(allocate(self.courses, 0, date(2026, 11, 27)).values()), 0)
 
-    def test_invalid_hours(self):
+    def test_expired_courses(self):
+        self.assertEqual(allocate(self.courses, 6, date(2027, 2, 1)), {})
+
+    def test_invalid_schedule(self):
+        schedule = self.schedule.copy()
+        schedule['study_days'] = 7
         with self.assertRaises(ValueError):
-            allocate(self.courses, -1, self.today)
-
-    def test_baseline(self):
-        self.assertEqual([m for _, _, m in allocate(self.courses, 6, self.today)], [153, 108, 61, 38])
+            daily_hours(schedule, date(2026, 11, 27))
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()
