@@ -24,7 +24,7 @@ The proportional allocation rule is
 
 $$h_i(t)=H_{d(t)}\frac{w_i(t)}{\sum_{j\in A(t)}w_j(t)}.$$
 
-For positive aggregate weight, $\sum_{i\in A(t)}h_i(t)=H_{d(t)}$. On rest days all allocations are zero. Allocations are rounded to whole minutes using largest remainders to preserve the budget.
+For positive aggregate weight, $\sum_{i\in A(t)}h_i(t)=H_{d(t)}$. On rest days all allocations are zero. Each positive course allocation is rounded upward to a multiple of 15 minutes: $m_i=15\lceil 60h_i/15\rceil$. Zero allocations remain zero. The scheduled total can exceed the nominal daily budget by less than 15 minutes per active course.
 
 ## Usage
 
@@ -52,7 +52,7 @@ This generates `study_calendar.html` and opens it in the default browser. Rerun 
 
 ## Daily timetable
 
-Set the earliest start $L_d$ for each weekday under `windows` in `schedule.json`. There is no configurable upper bound. Study sessions start at minute 15 of each hour, with 45 minutes of study followed by 15 minutes of break. The last session may be shorter to preserve the exact budget. Subject changes within sessions preserve exact allocations.
+Set the earliest start $L_d$ for each weekday under `windows` in `schedule.json`. There is no configurable upper bound. Study sessions start at minute 15 of each hour, with 45 minutes of study followed by 15 minutes of break. The last session may be 15 or 30 minutes. Subject changes within sessions occur only at 15-minute boundaries and preserve rounded allocations.
 
 Candidate start times in minutes after midnight are $s_k=15+60k$, with $s_k\ge L_d$. For fixed activity $j$, let $a_j$ be its start and $m_j$ its duration. A study session of duration $b$ is feasible if
 
@@ -83,7 +83,7 @@ Grooming defaults to 06:00 for 60 minutes; configure it under `routine`. Meals r
 }
 ```
 
-Unoccupied intervals from 06:00 until 23:00 are labelled TBD in red in the HTML calendar. Explicit activities before 06:00 remain visible. The 23:00 boundary applies only to TBD; study may continue until midnight. The greedy subject selection and exact allocation are unchanged. Fixed commitments do not reduce the effective study budget. If the budget cannot fit, an error is raised.
+Unoccupied intervals from 06:00 until 23:00 are labelled TBD in red in the HTML calendar. Explicit activities before 06:00 remain visible. The 23:00 boundary applies only to TBD; study may continue until midnight. Greedy subject selection is unchanged; it uses rounded allocations. Fixed commitments do not reduce the effective study budget. If the budget cannot fit, an error is raised.
 
 Weekday activities repeat weekly by default (`"repeat": "week"`). For monthly recurrence use `"repeat": "month"` and optionally `"occurrence": 1` through `5` (default 1). This selects the nth occurrence of the specified weekday in each calendar month; a missing fifth weekday is skipped. For example, the second Monday of each month:
 
@@ -92,3 +92,7 @@ Weekday activities repeat weekly by default (`"repeat": "week"`). For monthly re
 ```
 
 ISO-date activities remain one-off; `daily` activities remain daily.
+
+## Current activity
+
+The terminal output and HTML calendar include a table showing the activity at the local time the script was launched, using today’s timetable even when a different calendar start date is selected. The table is a snapshot; rerun the script to refresh it. Intervals include their start but exclude their end. Outside displayed intervals, the table reports no scheduled activity.

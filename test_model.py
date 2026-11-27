@@ -1,6 +1,6 @@
 import unittest
-from datetime import date
-from main import allocate, daily_hours, load, study_plan, write_calendar, timetable
+from datetime import date, datetime
+from main import allocate, daily_hours, load, study_plan, write_calendar, timetable, current_activity, current_table
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -13,7 +13,7 @@ class TestModel(unittest.TestCase):
         self.schedule["study_days"] = 6
 
     def test_budget(self):
-        self.assertEqual(sum(allocate(self.courses, 6, date(2026, 11, 27)).values()), 360)
+        self.assertEqual(sum(allocate(self.courses, 6, date(2026, 11, 27)).values()), 375)
 
     def test_rest_day(self):
         self.assertEqual(daily_hours(self.schedule, date(2026, 11, 29)), 0)
@@ -39,10 +39,22 @@ class TestModel(unittest.TestCase):
         rows = timetable(allocation, self.schedule, day)
         study = [(a,b,n) for a,b,n in rows if n in allocation]
         self.assertEqual(study[0][0], 495)
-        self.assertEqual(study[-1][1], 600)
-        for name, minutes in allocation.items():
+        self.assertEqual(study[-1][1], 630)
+        for name, minutes in {"A": 75, "B": 30}.items():
             self.assertEqual(sum(b-a for a,b,n in rows if n == name), minutes)
         self.assertEqual(len([r for r in timetable({}, self.schedule, day) if r[2] != 'TBD']), 4)
+
+    def test_minimum_units(self):
+        rows = timetable({'A': 1, 'B': 16, 'C': 31}, self.schedule, date(2026, 11, 27))
+        for name, expected in [('A', 15), ('B', 30), ('C', 45)]:
+            self.assertEqual(sum(b-a for a,b,n in rows if n == name), expected)
+        self.assertTrue(all(b-a in (15,30,45) for a,b,n in rows if n in ('A','B','C')))
+
+    def test_current_activity(self):
+        rows = [(420,495,'Breakfast'), (495,540,'A')]
+        self.assertEqual(current_activity(rows, datetime(2026,11,27,8,15)), (495,540,'A'))
+        self.assertEqual(current_activity(rows, datetime(2026,11,27,9,0))[2], 'No scheduled activity')
+        self.assertIn('Breakfast', current_table(rows, datetime(2026,11,27,7,30)))
 
     def test_meals(self):
         self.schedule['windows'] = {'Friday': {'start': '11:00'}}
@@ -102,12 +114,14 @@ class TestModel(unittest.TestCase):
         self.assertEqual(max(plan), date(2027, 1, 28))
         for day, allocation in plan.items():
             if allocation:
-                self.assertEqual(sum(allocation.values()), daily_hours(self.schedule, day) * 60)
+                self.assertGreaterEqual(sum(allocation.values()), daily_hours(self.schedule, day) * 60)
+                self.assertTrue(all(m % 15 == 0 for m in allocation.values()))
         with TemporaryDirectory() as folder:
             path = Path(folder) / 'calendar.html'
-            write_calendar(self.courses, self.schedule, date(2026, 11, 27), path)
+            write_calendar(self.courses, self.schedule, date(2026, 11, 27), path, datetime(2026, 11, 27, 7, 30))
             html = path.read_text()
             self.assertIn('Exam: A', html)
+            self.assertIn('Current activity', html)
             self.assertIn('class="tbd"', html)
             self.assertIn('color: red', html)
             self.assertIn('Rest day', html)

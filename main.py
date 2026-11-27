@@ -3,7 +3,8 @@ import argparse
 import calendar
 from html import escape
 import webbrowser
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime
+from math import ceil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -34,14 +35,8 @@ def allocate(courses, hours, today):
     total = sum(weights.values())
     if not total:
         return {}
-    minutes = round(hours * 60)
-    raw = {name: minutes * weight / total for name, weight in weights.items()}
-    allocation = {name: int(value) for name, value in raw.items()}
-    remaining = minutes - sum(allocation.values())
-    ranked = sorted(raw, key=lambda name: raw[name] - allocation[name], reverse=True)
-    for name in ranked[:remaining]:
-        allocation[name] += 1
-    return allocation
+    return {name: 15 * ceil(hours * 60 * weight / total / 15)
+            for name, weight in weights.items()}
 
 
 def study_plan(courses, schedule, start):
@@ -101,7 +96,8 @@ def timetable(allocation, schedule, day):
     meals.sort()
     if any(a[1] > b[0] for a, b in zip(meals, meals[1:])):
         raise ValueError(f'{day}: fixed activities overlap.')
-    remaining = dict(allocation)
+    remaining = {name: 15 * ceil(minutes / 15)
+                 for name, minutes in allocation.items()}
     rows = list(meals)
     cursor = 15 + 60 * max(0, (start - 15 + 59) // 60)
     while any(remaining.values()):
@@ -139,13 +135,31 @@ def timetable(allocation, schedule, day):
     return result
 
 
-def write_calendar(courses, schedule, start, path):
+def current_activity(rows, now):
+    minute = now.hour * 60 + now.minute
+    return next(((a, b, name) for a, b, name in rows if a <= minute < b),
+                (None, None, 'No scheduled activity'))
+
+
+def current_table(rows, now):
+    a, b, name = current_activity(rows, now)
+    return (f'<h2>Current activity — {now:%Y-%m-%d %H:%M}</h2>'
+            '<table border="1" cellpadding="6"><tr><th>Start</th><th>End</th><th>Activity</th></tr>'
+            f'<tr><td>{clock(a) if a is not None else "—"}</td>'
+            f'<td>{clock(b) if b is not None else "—"}</td>'
+            f'<td class="{"tbd" if name == "TBD" else ""}">{escape(name)}</td></tr></table>')
+
+
+def write_calendar(courses, schedule, start, path, now=None):
+    now = now or datetime.now()
     plan = study_plan(courses, schedule, start)
     exams = {}
     for course in courses:
         exams.setdefault(date.fromisoformat(course['exam']), []).append(course['name'])
     parts = ['<!doctype html><html lang="en"><meta charset="utf-8">',
              '<title>Study calendar</title><style>.tbd { color: red; }</style><h1>Study calendar</h1>']
+    today = now.date()
+    parts.append(current_table(timetable(allocate(courses, daily_hours(schedule, today), today), schedule, today), now))
     for year, month in sorted({(d.year, d.month) for d in plan}):
         parts.append(f'<h2>{calendar.month_name[month]} {year}</h2><table border="1" cellpadding="6"><tr>')
         parts.extend(f'<th>{d}</th>' for d in WEEKDAYS)
@@ -182,8 +196,9 @@ def write_calendar(courses, schedule, start, path):
 
 
 def main():
+    now = datetime.now()
     parser = argparse.ArgumentParser()
-    parser.add_argument('--date', type=date.fromisoformat, default=date.today())
+    parser.add_argument('--date', type=date.fromisoformat, default=now.date())
     parser.add_argument('--hours', type=float)
     parser.add_argument("--calendar", action="store_true")
     parser.add_argument('--daily', action='store_true')
@@ -192,7 +207,7 @@ def main():
         if args.hours is not None:
             parser.error("--hours is only for single-day allocation")
         path = ROOT / "study_calendar.html"
-        write_calendar(load("courses.json"), load("schedule.json"), args.date, path)
+        write_calendar(load("courses.json"), load("schedule.json"), args.date, path, now)
         print(path)
         webbrowser.open(path.as_uri())
         return
@@ -206,6 +221,12 @@ def main():
         h, m = divmod(minutes, 60)
         print(f'{name}: {h}h {m:02d}m')
     print(f'\nTotal: {sum(allocation.values())} minutes')
+    today = now.date()
+    current = allocation if args.date == today else allocate(load('courses.json'), daily_hours(load('schedule.json'), today), today)
+    a, b, name = current_activity(timetable(current, load('schedule.json'), today), now)
+    print(f'\nCurrent activity ({now:%Y-%m-%d %H:%M})')
+    print(f'{"Start":<8}{"End":<8}Activity')
+    print(f'{clock(a) if a is not None else "—":<8}{clock(b) if b is not None else "—":<8}{name}')
     if args.daily:
         for a, b, name in timetable(allocation, load('schedule.json'), args.date):
             print(f'{clock(a)}–{clock(b)}  {name}')
