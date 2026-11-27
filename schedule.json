@@ -1,8 +1,47 @@
-{"study_days":6,
-"Monday":6,
-"Tuesday":8,
-"Wednesday":4,
-"Thursday":8,
-"Friday":3,
-"Saturday":4,
-"Sunday":0}
+{
+  "study_days": 6,
+  "Monday": 6,
+  "Tuesday": 8,
+  "Wednesday": 4,
+  "Thursday": 8,
+  "Friday": 6,
+  "Saturday": 4,
+  "Sunday": 0,
+  "windows": {
+    "Monday": {
+      "start": "08:00"
+    },
+    "Tuesday": {
+      "start": "08:00"
+    },
+    "Wednesday": {
+      "start": "08:00"
+    },
+    "Thursday": {
+      "start": "08:00"
+    },
+    "Friday": {
+      "start": "08:00"
+    },
+    "Saturday": {
+      "start": "08:00"
+    },
+    "Sunday": {
+      "start": "08:00"
+    }
+  },
+  "meals": {
+    "Breakfast": {
+      "start": "06:00",
+      "duration": 60
+    },
+    "Lunch": {
+      "start": "12:00",
+      "duration": 60
+    },
+    "Dinner": {
+      "start": "18:00",
+      "duration": 60
+    }
+  }
+}

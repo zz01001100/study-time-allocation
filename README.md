@@ -1,126 +1,68 @@
-# Study Time Allocation Model
+# Study Time Allocation
 
-A deterministic model for allocating a fixed daily study time budget across courses, accounting for examination proximity, difficulty and academic workload.
+## Weekly schedule
 
-## 1. The model
+Let $t$ denote the current date and $d(t)$ its weekday. Define the weekly study schedule as
 
-Consider a student enrolled in $n$ courses, indexed by $i=1,\ldots,n$. Time $t$ is measured in calendar days. Let $T_i$ denote the examination date of course $i$. The remaining time until the examination is given by
+$$\mathbf H=(H_1,\ldots,H_7).$$
 
-$$
-R_i(t)=T_i-t.
-$$
+The number of study days and weekly budget are
 
-Let $D_i\in[0,1]$ denote the perceived difficulty of course $i$ and $E_i>0$ its ECTS credits. Both are assumed constant over time.
+$$N=\sum_{d=1}^7\mathbf 1_{\{H_d>0\}},\qquad H^{week}=\sum_{d=1}^7H_d.$$
 
-Let $\mathcal{I}_t$ denote the set of courses not marked as completed and for which $R_i(t)>0$. All subsequent sums are taken over this set.
+## Allocation
 
-### 1.1 The time constraint
+For course $i$, let $T_i$ be its exam date, $D_i$ its difficulty and $E_i$ its ECTS credits. Remaining time is
 
-The student has $H_t\geq 0$ hours available for studying on day $t$. Let $h_i(t)$ denote the time allocated to course $i$. Assuming at least one active course has positive difficulty, the allocation must satisfy
+$$R_i(t)=T_i-t.$$
 
-$$
-\sum_{i\in\mathcal{I}_t}h_i(t)=H_t,\qquad h_i(t)\geq 0.
-$$
+For active courses $A(t)=\{i:R_i(t)>0\}$, define the priority weight
 
-### 1.2 Course weights
+$$w_i(t)=\frac{D_iE_i}{R_i(t)}.$$
 
-We assign each active course a weight
+The proportional allocation rule is
 
-$$
-w_i(t)=\frac{D_iE_i}{R_i(t)}.
-$$
+$$h_i(t)=H_{d(t)}\frac{w_i(t)}{\sum_{j\in A(t)}w_j(t)}.$$
 
-The weight is increasing in difficulty and ECTS credits and decreasing in the remaining time until the examination. In particular, for $D_i>0$,
+For positive aggregate weight, $\sum_{i\in A(t)}h_i(t)=H_{d(t)}$. On rest days all allocations are zero. Allocations are rounded to whole minutes using largest remainders to preserve the budget.
 
-$$
-\frac{\partial w_i}{\partial R_i}=-\frac{D_iE_i}{R_i^2}<0.
-$$
+## Usage
 
-Thus, other things equal, a course receives greater priority as its examination approaches.
+Keep the existing `courses.json` (a list of objects with `name`, `exam`, `difficulty`, `ects`). Edit `schedule.json` to set weekday hours and the number of positive-hour days. The supplied schedule is illustrative.
 
-### 1.3 Time allocation
-
-Assume that study time is proportional to course weights, such that
-
-$$
-h_i(t)=\lambda_t w_i(t).
-$$
-
-Substituting (5) into the time constraint (2) and solving for $\lambda_t$ yields
-
-$$
-\lambda_t=\frac{H_t}{\sum_{j\in\mathcal{I}_t}w_j(t)}.
-$$
-
-Substituting (3) and (6) into (5), we obtain the allocation rule
-
-$$
-\boxed{h_i(t)=H_t\frac{D_iE_i/R_i(t)}{\displaystyle\sum_{j\in\mathcal{I}_t}D_jE_j/R_j(t)}}.
-$$
-
-Equation (7) determines the daily allocation of study time. Courses with zero difficulty receive zero time. If all active weights are zero, no allocation is made.
-
-## 2. Properties of the model
-
-Define the share of total study time allocated to course $i$ as
-
-$$
-s_i(t)=\frac{w_i(t)}{\sum_{j\in\mathcal{I}_t}w_j(t)},\qquad \sum_{i\in\mathcal{I}_t}s_i(t)=1.
-$$
-
-For two active courses with positive weights and $H_t>0$, equation (7) implies
-
-$$
-\frac{h_i(t)}{h_j(t)}=\frac{D_i}{D_j}\frac{E_i}{E_j}\frac{R_j(t)}{R_i(t)}.
-$$
-
-Hence, for otherwise identical courses, a course with half the remaining time receives twice as much study time as the other.
-
-Holding other courses' weights fixed, the elasticity of allocated time with respect to remaining time is
-
-$$
-\frac{\partial\ln h_i}{\partial\ln R_i}=-(1-s_i).
-$$
-
-The response of allocated time is therefore less than proportional in absolute terms whenever $0<s_i<1$, owing to the fixed time budget.
-
-## 3. Numerical implementation
-
-The model is evaluated each day using the current date. Courses are removed from the active set on their examination date or when marked as completed.
-
-Let $M_t=round(60H_t)$ denote the daily budget in minutes. The unrounded minute allocation is
-
-$$
-m_i^*(t)=M_ts_i(t).
-$$
-
-Each allocation is initially rounded down. The remaining minutes are assigned in descending order of fractional remainders. This ensures that the integer allocations $m_i(t)$ satisfy
-
-$$
-\sum_{i\in\mathcal{I}_t}m_i(t)=M_t.
-$$
-
-This equality applies whenever the sum of active weights is positive.
-
-## 4. Usage
-
-Requires Python 3.8 or later. No external dependencies.
-
-```bash
-python3 main.py
-python3 main.py --hours 4.5
-python3 main.py --hours 6 --date 2026-12-01
-python3 -m unittest test_model
+```sh
+python main.py
+python main.py --date 2026-11-30
+python main.py --hours 8
+python -m unittest
 ```
 
-The default daily budget is six hours. Course parameters are specified in `courses.json`:
+Python standard library only.
 
-```json
-{"name": "Data Handling", "exam": "2026-12-17", "difficulty": 0.8, "ects": 4}
+## Study calendar
+
+For start date $t_0$ and final examination $T_{max}$, evaluate the same allocation rule for every calendar date $t\in[t_0,T_{max}]$. Each date uses its own remaining exam distances and weekday budget. Examination dates are marked, but the examined course receives no allocation on or after its exam date.
+
+```sh
+python main.py --calendar
+python main.py --calendar --date 2026-12-01
 ```
 
-Set `"completed": true` to exclude a course before its examination date.
+This generates `study_calendar.html` and opens it in the default browser. Rerun after changing courses or schedule. Click a date to view its daily timetable. Activities are scheduled by subject, not individual subtopics. No external calendar service or dependency is required.
 
-## 5. Limitations
+## Daily timetable
 
-The model is a static allocation rule evaluated repeatedly over time. It does not track accumulated study time, learning progress, diminishing returns or minimum preparation requirements. Difficulty and ECTS serve as proxies for study needs. The allocation is feasible by construction but is not derived from an empirically estimated learning technology or an intertemporal optimization problem.
+Set the earliest start $L_d$ for each weekday under `windows` in `schedule.json`. There is no configurable upper bound. Study sessions start at minute 15 of each hour, with 45 minutes of study followed by 15 minutes of break. The last session may be shorter to preserve the exact budget. Subject changes within sessions preserve exact allocations.
+
+Candidate start times in minutes after midnight are $s_k=15+60k$, with $s_k\ge L_d$. For meal $j$, let $a_j$ be its start and $m_j$ its duration. A study session of duration $b$ is feasible if
+
+$$[s_k,s_k+b)\cap[a_j,a_j+m_j)=\varnothing$$
+
+for every meal. Infeasible slots are skipped. Meals replace overlapping breaks. The scheduler stops when the allocated study minutes are exhausted; it raises an error if the budget cannot fit before midnight, rather than moving study into another calendar day. Meals appear even on rest days.
+
+Configure meal starts and durations (minutes) under `meals`. Defaults are breakfast 06:00, lunch 12:00, dinner 18:00, each 60 minutes. Zero duration disables a meal. Meal settings apply to every weekday.
+
+```sh
+python main.py --daily
+python main.py --calendar
+```
