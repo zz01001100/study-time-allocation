@@ -63,9 +63,9 @@ def clock(value):
 
 
 DEFAULT_MEALS = {
-    'Breakfast': {'start': '07:00', 'duration': 60},
-    'Lunch': {'start': '12:00', 'duration': 60},
-    'Dinner': {'start': '18:00', 'duration': 60},
+    'Breakfast': {'start': '07:00', 'duration': 75},
+    'Lunch': {'start': '12:00', 'duration': 75},
+    'Dinner': {'start': '18:00', 'duration': 75},
 }
 
 
@@ -77,7 +77,19 @@ def timetable(allocation, schedule, day):
     fixed.update(schedule.get('meals', DEFAULT_MEALS))
     activities = list(fixed.items())
     for key in ('daily', WEEKDAYS[day.weekday()], day.isoformat()):
-        activities.extend((a['name'], a) for a in schedule.get('activities', {}).get(key, []))
+        for activity in schedule.get('activities', {}).get(key, []):
+            recurrence = activity.get('repeat', 'week')
+            if recurrence not in ('week', 'month'):
+                raise ValueError('Invalid recurrence: use week or month.')
+            if recurrence == 'month' and key in WEEKDAYS:
+                occurrence = activity.get('occurrence', 1)
+                if not isinstance(occurrence, int) or not 1 <= occurrence <= 5:
+                    raise ValueError('Monthly occurrence must be 1–5.')
+                if (day.day - 1) // 7 + 1 != occurrence:
+                    continue
+            elif recurrence == 'month':
+                raise ValueError('Monthly recurrence requires a weekday key.')
+            activities.append((activity['name'], activity))
     meals = []
     for name, meal in activities:
         a = clock_minutes(meal['start'])
@@ -116,12 +128,12 @@ def timetable(allocation, schedule, day):
                         rows.append((minute, minute + 1, 'Break'))
             cursor = end + 15
     result = []
-    cursor = 0
+    cursor = 360
     for a, b, name in sorted(rows):
         if cursor < min(a, 1380):
             result.append((cursor, min(a, 1380), 'TBD'))
         result.append((a, b, name))
-        cursor = b
+        cursor = max(cursor, b)
     if cursor < 1380:
         result.append((cursor, 1380, 'TBD'))
     return result
@@ -133,7 +145,7 @@ def write_calendar(courses, schedule, start, path):
     for course in courses:
         exams.setdefault(date.fromisoformat(course['exam']), []).append(course['name'])
     parts = ['<!doctype html><html lang="en"><meta charset="utf-8">',
-             '<title>Study calendar</title><h1>Study calendar</h1>']
+             '<title>Study calendar</title><style>.tbd { color: red; }</style><h1>Study calendar</h1>']
     for year, month in sorted({(d.year, d.month) for d in plan}):
         parts.append(f'<h2>{calendar.month_name[month]} {year}</h2><table border="1" cellpadding="6"><tr>')
         parts.extend(f'<th>{d}</th>' for d in WEEKDAYS)
@@ -159,7 +171,7 @@ def write_calendar(courses, schedule, start, path):
         parts.extend(f'<p>Exam: {escape(n)}</p>' for n in exams.get(day, []))
         if rows:
             parts.append('<table border="1" cellpadding="6"><tr><th>Start</th><th>End</th><th>Activity</th></tr>')
-            parts.extend(f'<tr><td>{clock(a)}</td><td>{clock(b)}</td><td>{escape(n)}</td></tr>' for a,b,n in rows)
+            parts.extend(f'<tr><td>{clock(a)}</td><td>{clock(b)}</td><td class="{"tbd" if n == "TBD" else ""}">{escape(n)}</td></tr>' for a,b,n in rows)
             parts.append('</table>')
         else:
             parts.append('<p>No study allocated.</p>')

@@ -60,7 +60,7 @@ $$[s_k,s_k+b)\cap[a_j,a_j+m_j)=\varnothing$$
 
 for every fixed activity. Infeasible slots are skipped. Fixed activities replace overlapping breaks. The scheduler stops when the allocated study minutes are exhausted; it raises an error if the budget cannot fit before midnight, rather than moving study into another calendar day. Meals appear even on rest days.
 
-Configure meal starts and durations (minutes) under `meals`. Defaults are breakfast 07:00, lunch 12:00, dinner 18:00, each 60 minutes. Zero duration disables a meal. Meal settings apply to every weekday.
+Configure meal starts and durations (minutes) under `meals`. Defaults are breakfast 07:00, lunch 12:00, dinner 18:00, each 75 minutes. Zero duration disables a meal. Meal settings apply to every weekday.
 
 ```sh
 python main.py --daily
@@ -74,7 +74,7 @@ Grooming defaults to 06:00 for 60 minutes; configure it under `routine`. Meals r
 ```json
 "activities": {
   "Monday": [
-    {"name": "Commute", "start": "08:00", "duration": 60},
+    {"name": "Commute", "start": "08:15", "duration": 45},
     {"name": "Lecture", "start": "09:00", "duration": 120}
   ],
   "2026-12-01": [
@@ -83,4 +83,12 @@ Grooming defaults to 06:00 for 60 minutes; configure it under `routine`. Meals r
 }
 ```
 
-Unoccupied intervals from midnight until 23:00 are labelled TBD. The 23:00 boundary applies only to TBD; study may continue until midnight. The greedy subject selection and exact allocation are unchanged. Fixed commitments do not reduce the effective study budget. If the budget cannot fit, an error is raised.
+Unoccupied intervals from 06:00 until 23:00 are labelled TBD in red in the HTML calendar. Explicit activities before 06:00 remain visible. The 23:00 boundary applies only to TBD; study may continue until midnight. The greedy subject selection and exact allocation are unchanged. Fixed commitments do not reduce the effective study budget. If the budget cannot fit, an error is raised.
+
+Weekday activities repeat weekly by default (`"repeat": "week"`). For monthly recurrence use `"repeat": "month"` and optionally `"occurrence": 1` through `5` (default 1). This selects the nth occurrence of the specified weekday in each calendar month; a missing fifth weekday is skipped. For example, the second Monday of each month:
+
+```json
+{"name": "Meeting", "start": "10:00", "duration": 60, "repeat": "month", "occurrence": 2}
+```
+
+ISO-date activities remain one-off; `daily` activities remain daily.

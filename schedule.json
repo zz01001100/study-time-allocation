@@ -33,15 +33,15 @@
   "meals": {
     "Breakfast": {
       "start": "07:00",
-      "duration": 60
+      "duration": 75
     },
     "Lunch": {
       "start": "12:00",
-      "duration": 60
+      "duration": 75
     },
     "Dinner": {
       "start": "18:00",
-      "duration": 60
+      "duration": 75
     }
   },
   "routine": {

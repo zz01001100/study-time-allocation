@@ -62,12 +62,12 @@ class TestModel(unittest.TestCase):
 
     def test_activities(self):
         day = date(2026, 11, 27)
-        self.schedule['activities'] = {'Friday': [{'name': 'Commute', 'start': '08:00', 'duration': 60}],
+        self.schedule['activities'] = {'Friday': [{'name': 'Commute', 'start': '08:15', 'duration': 45}],
                                        str(day): [{'name': 'Lecture', 'start': '09:00', 'duration': 60}]}
         rows = timetable({'A': 45}, self.schedule, day)
         self.assertIn((615, 660, 'A'), rows)
         self.assertIn((360, 420, 'Grooming'), rows)
-        self.assertIn((420, 480, 'Breakfast'), rows)
+        self.assertIn((420, 495, 'Breakfast'), rows)
         self.assertEqual(rows[-1][1], 1380)
         self.assertTrue(all(b == c for (a,b,n),(c,d,m) in zip(rows,rows[1:])))
 
@@ -75,6 +75,25 @@ class TestModel(unittest.TestCase):
         self.schedule['activities'] = {'Friday': [{'name': 'Lecture', 'start': '07:30', 'duration': 60}]}
         with self.assertRaises(ValueError):
             timetable({}, self.schedule, date(2026, 11, 27))
+
+    def test_recurrence(self):
+        self.schedule['activities'] = {'Monday': [
+            {'name': 'Weekly', 'start': '09:00', 'duration': 30},
+            {'name': 'Monthly', 'start': '10:00', 'duration': 30,
+             'repeat': 'month', 'occurrence': 2}]}
+        for day, expected in [(date(2026, 12, 7), False),
+                              (date(2026, 12, 14), True),
+                              (date(2027, 1, 11), True),
+                              (date(2026, 12, 15), False)]:
+            names = [n for a,b,n in timetable({}, self.schedule, day)]
+            self.assertEqual('Monthly' in names, expected)
+            self.assertEqual('Weekly' in names, day.weekday() == 0)
+
+    def test_display_defaults(self):
+        rows = timetable({}, self.schedule, date(2026, 11, 27))
+        self.assertEqual(rows[0], (360, 420, 'Grooming'))
+        for name in ('Breakfast', 'Lunch', 'Dinner'):
+            self.assertEqual(next(b-a for a,b,n in rows if n == name), 75)
 
     def test_calendar(self):
         plan = study_plan(self.courses, self.schedule, date(2026, 11, 27))
@@ -89,6 +108,8 @@ class TestModel(unittest.TestCase):
             write_calendar(self.courses, self.schedule, date(2026, 11, 27), path)
             html = path.read_text()
             self.assertIn('Exam: A', html)
+            self.assertIn('class="tbd"', html)
+            self.assertIn('color: red', html)
             self.assertIn('Rest day', html)
             self.assertIn('January 2027', html)
 
