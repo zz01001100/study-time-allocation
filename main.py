@@ -63,7 +63,7 @@ def clock(value):
 
 
 DEFAULT_MEALS = {
-    'Breakfast': {'start': '06:00', 'duration': 60},
+    'Breakfast': {'start': '07:00', 'duration': 60},
     'Lunch': {'start': '12:00', 'duration': 60},
     'Dinner': {'start': '18:00', 'duration': 60},
 }
@@ -72,17 +72,23 @@ DEFAULT_MEALS = {
 def timetable(allocation, schedule, day):
     window = schedule.get('windows', {}).get(WEEKDAYS[day.weekday()], {})
     start = clock_minutes(window.get('start', '08:00'))
+    fixed = {'Grooming': {'start': '06:00', 'duration': 60}}
+    fixed.update(schedule.get('routine', {}))
+    fixed.update(schedule.get('meals', DEFAULT_MEALS))
+    activities = list(fixed.items())
+    for key in ('daily', WEEKDAYS[day.weekday()], day.isoformat()):
+        activities.extend((a['name'], a) for a in schedule.get('activities', {}).get(key, []))
     meals = []
-    for name, meal in schedule.get('meals', DEFAULT_MEALS).items():
+    for name, meal in activities:
         a = clock_minutes(meal['start'])
         duration = meal['duration']
         if not isinstance(duration, int) or duration < 0 or a + duration > 1440:
-            raise ValueError('Invalid meal duration.')
+            raise ValueError('Invalid activity duration.')
         if duration:
             meals.append((a, a + duration, name))
     meals.sort()
     if any(a[1] > b[0] for a, b in zip(meals, meals[1:])):
-        raise ValueError('Meals overlap.')
+        raise ValueError(f'{day}: fixed activities overlap.')
     remaining = dict(allocation)
     rows = list(meals)
     cursor = 15 + 60 * max(0, (start - 15 + 59) // 60)
@@ -109,7 +115,16 @@ def timetable(allocation, schedule, day):
                     else:
                         rows.append((minute, minute + 1, 'Break'))
             cursor = end + 15
-    return sorted(rows)
+    result = []
+    cursor = 0
+    for a, b, name in sorted(rows):
+        if cursor < min(a, 1380):
+            result.append((cursor, min(a, 1380), 'TBD'))
+        result.append((a, b, name))
+        cursor = b
+    if cursor < 1380:
+        result.append((cursor, 1380, 'TBD'))
+    return result
 
 
 def write_calendar(courses, schedule, start, path):

@@ -42,7 +42,7 @@ class TestModel(unittest.TestCase):
         self.assertEqual(study[-1][1], 600)
         for name, minutes in allocation.items():
             self.assertEqual(sum(b-a for a,b,n in rows if n == name), minutes)
-        self.assertEqual(len(timetable({}, self.schedule, day)), 3)
+        self.assertEqual(len([r for r in timetable({}, self.schedule, day) if r[2] != 'TBD']), 4)
 
     def test_meals(self):
         self.schedule['windows'] = {'Friday': {'start': '11:00'}}
@@ -58,7 +58,23 @@ class TestModel(unittest.TestCase):
     def test_no_upper_limit(self):
         self.schedule['windows'] = {'Friday': {'start': '19:00', 'end': '19:01'}}
         rows = timetable({'A': 90}, self.schedule, date(2026, 11, 27))
-        self.assertEqual(rows[-1][1], 1260)
+        self.assertEqual(max(b for a,b,n in rows if n == 'A'), 1260)
+
+    def test_activities(self):
+        day = date(2026, 11, 27)
+        self.schedule['activities'] = {'Friday': [{'name': 'Commute', 'start': '08:00', 'duration': 60}],
+                                       str(day): [{'name': 'Lecture', 'start': '09:00', 'duration': 60}]}
+        rows = timetable({'A': 45}, self.schedule, day)
+        self.assertIn((615, 660, 'A'), rows)
+        self.assertIn((360, 420, 'Grooming'), rows)
+        self.assertIn((420, 480, 'Breakfast'), rows)
+        self.assertEqual(rows[-1][1], 1380)
+        self.assertTrue(all(b == c for (a,b,n),(c,d,m) in zip(rows,rows[1:])))
+
+    def test_activity_overlap(self):
+        self.schedule['activities'] = {'Friday': [{'name': 'Lecture', 'start': '07:30', 'duration': 60}]}
+        with self.assertRaises(ValueError):
+            timetable({}, self.schedule, date(2026, 11, 27))
 
     def test_calendar(self):
         plan = study_plan(self.courses, self.schedule, date(2026, 11, 27))

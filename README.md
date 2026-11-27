@@ -54,15 +54,33 @@ This generates `study_calendar.html` and opens it in the default browser. Rerun 
 
 Set the earliest start $L_d$ for each weekday under `windows` in `schedule.json`. There is no configurable upper bound. Study sessions start at minute 15 of each hour, with 45 minutes of study followed by 15 minutes of break. The last session may be shorter to preserve the exact budget. Subject changes within sessions preserve exact allocations.
 
-Candidate start times in minutes after midnight are $s_k=15+60k$, with $s_k\ge L_d$. For meal $j$, let $a_j$ be its start and $m_j$ its duration. A study session of duration $b$ is feasible if
+Candidate start times in minutes after midnight are $s_k=15+60k$, with $s_k\ge L_d$. For fixed activity $j$, let $a_j$ be its start and $m_j$ its duration. A study session of duration $b$ is feasible if
 
 $$[s_k,s_k+b)\cap[a_j,a_j+m_j)=\varnothing$$
 
-for every meal. Infeasible slots are skipped. Meals replace overlapping breaks. The scheduler stops when the allocated study minutes are exhausted; it raises an error if the budget cannot fit before midnight, rather than moving study into another calendar day. Meals appear even on rest days.
+for every fixed activity. Infeasible slots are skipped. Fixed activities replace overlapping breaks. The scheduler stops when the allocated study minutes are exhausted; it raises an error if the budget cannot fit before midnight, rather than moving study into another calendar day. Meals appear even on rest days.
 
-Configure meal starts and durations (minutes) under `meals`. Defaults are breakfast 06:00, lunch 12:00, dinner 18:00, each 60 minutes. Zero duration disables a meal. Meal settings apply to every weekday.
+Configure meal starts and durations (minutes) under `meals`. Defaults are breakfast 07:00, lunch 12:00, dinner 18:00, each 60 minutes. Zero duration disables a meal. Meal settings apply to every weekday.
 
 ```sh
 python main.py --daily
 python main.py --calendar
 ```
+
+## Fixed activities
+
+Grooming defaults to 06:00 for 60 minutes; configure it under `routine`. Meals remain under `meals`. Zero duration disables a routine or meal. Add commitments under `activities`, keyed by `daily`, weekday name, or ISO date. All matching commitments are combined. Overlapping fixed activities raise an error. For example:
+
+```json
+"activities": {
+  "Monday": [
+    {"name": "Commute", "start": "08:00", "duration": 60},
+    {"name": "Lecture", "start": "09:00", "duration": 120}
+  ],
+  "2026-12-01": [
+    {"name": "Appointment", "start": "14:00", "duration": 30}
+  ]
+}
+```
+
+Unoccupied intervals from midnight until 23:00 are labelled TBD. The 23:00 boundary applies only to TBD; study may continue until midnight. The greedy subject selection and exact allocation are unchanged. Fixed commitments do not reduce the effective study budget. If the budget cannot fit, an error is raised.

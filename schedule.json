@@ -32,7 +32,7 @@
   },
   "meals": {
     "Breakfast": {
-      "start": "06:00",
+      "start": "07:00",
       "duration": 60
     },
     "Lunch": {
@@ -43,5 +43,12 @@
       "start": "18:00",
       "duration": 60
     }
-  }
+  },
+  "routine": {
+    "Grooming": {
+      "start": "06:00",
+      "duration": 60
+    }
+  },
+  "activities": {}
 }
